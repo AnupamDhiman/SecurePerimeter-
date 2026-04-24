@@ -1,0 +1,46 @@
+services:
+  # 1. Identity Provider (IAM)
+  iam-provider:
+    image: quay.io/keycloak/keycloak:latest
+    command: start-dev
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+    ports:
+      - "8080:8080"
+    networks:
+      - security-network
+
+  # 2. Authentication Gateway (Reverse Proxy)
+  gateway:
+    image: quay.io/oauth2-proxy/oauth2-proxy:latest
+    ports:
+      - "4180:4180"
+    environment:
+      OAUTH2_PROXY_PROVIDER: keycloak-oidc
+      OAUTH2_PROXY_CLIENT_ID: gateway-proxy
+      # This secret is a placeholder; users should update it after Keycloak setup
+      OAUTH2_PROXY_CLIENT_SECRET: "placeholder-secret"
+      OAUTH2_PROXY_OIDC_ISSUER_URL: http://iam-provider:8080/realms/SecureProject
+      OAUTH2_PROXY_COOKIE_SECRET: "Z3VpZGUtdG8tZGV2b3BzLXByb2plY3QtMTIzNDU2" # 32-char string
+      OAUTH2_PROXY_UPSTREAM: http://internal-app:80
+      OAUTH2_PROXY_HTTP_ADDRESS: 0.0.0.0:4180
+      OAUTH2_PROXY_REDIRECT_URL: http://localhost:4180/oauth2/callback
+      OAUTH2_PROXY_COOKIE_SECURE: "false"
+      OAUTH2_PROXY_SKIP_PROVIDER_BUTTON: "true"
+      OAUTH2_PROXY_ALLOWED_GROUPS: "admin-group" # Demonstrates RBAC
+    depends_on:
+      - iam-provider
+    networks:
+      - security-network
+
+  # 3. Internal Protected App (Isolated)
+  internal-app:
+    image: nginx:alpine
+    # No ports exposed! Only reachable via the Gateway.
+    networks:
+      - security-network
+
+networks:
+  security-network:
+    driver: bridge
