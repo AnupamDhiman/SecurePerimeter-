@@ -1,4 +1,4 @@
-services:
+﻿services:
   # 1. Identity Provider (IAM)
   iam-provider:
     image: quay.io/keycloak/keycloak:latest
@@ -6,8 +6,13 @@ services:
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HEALTH_ENABLED: "true"
+      KC_HOSTNAME_URL: http://localhost:8080
+      KC_HOSTNAME_STRICT: "false"
     ports:
       - "8080:8080"
+    volumes:
+      - keycloak_data:/opt/keycloak/data
     networks:
       - security-network
 
@@ -17,18 +22,27 @@ services:
     ports:
       - "4180:4180"
     environment:
-      OAUTH2_PROXY_PROVIDER: keycloak-oidc
+      OAUTH2_PROXY_PROVIDER: oidc
       OAUTH2_PROXY_CLIENT_ID: gateway-proxy
-      # This secret is a placeholder; users should update it after Keycloak setup
-      OAUTH2_PROXY_CLIENT_SECRET: "placeholder-secret"
+      OAUTH2_PROXY_CLIENT_SECRET: "L0ZNqCPPgU6B5HPSKqEZUwlNjKBkmGzm"
       OAUTH2_PROXY_OIDC_ISSUER_URL: http://iam-provider:8080/realms/SecureProject
-      OAUTH2_PROXY_COOKIE_SECRET: "Z3VpZGUtdG8tZGV2b3BzLXByb2plY3QtMTIzNDU2" # 32-char string
+      OAUTH2_PROXY_LOGIN_URL: http://localhost:8080/realms/SecureProject/protocol/openid-connect/auth
+      OAUTH2_PROXY_REDEEM_URL: http://iam-provider:8080/realms/SecureProject/protocol/openid-connect/token
+      OAUTH2_PROXY_VALIDATE_URL: http://iam-provider:8080/realms/SecureProject/protocol/openid-connect/userinfo
+      OAUTH2_PROXY_OIDC_JWKS_URL: http://iam-provider:8080/realms/SecureProject/protocol/openid-connect/certs
+      OAUTH2_PROXY_COOKIE_SECRET: "12345678901234567890123456789012"
       OAUTH2_PROXY_UPSTREAM: http://internal-app:80
       OAUTH2_PROXY_HTTP_ADDRESS: 0.0.0.0:4180
       OAUTH2_PROXY_REDIRECT_URL: http://localhost:4180/oauth2/callback
       OAUTH2_PROXY_COOKIE_SECURE: "false"
       OAUTH2_PROXY_SKIP_PROVIDER_BUTTON: "true"
-      OAUTH2_PROXY_ALLOWED_GROUPS: "admin-group" # Demonstrates RBAC
+      # OAUTH2_PROXY_ALLOWED_GROUPS: "admin-group"
+      OAUTH2_PROXY_EMAIL_DOMAINS: "*"
+      OAUTH2_PROXY_INSECURE_OIDC_SKIP_ISSUER_VERIFICATION: "true"
+      OAUTH2_PROXY_SKIP_OIDC_DISCOVERY: "true"
+      OAUTH2_PROXY_SSL_INSECURE_SKIP_VERIFY: "true"
+      OAUTH2_PROXY_INSECURE_OIDC_ALLOW_UNVERIFIED_EMAILS: "true"
+      OAUTH2_PROXY_USER_ID_FIELD: "preferred_username"
     depends_on:
       - iam-provider
     networks:
@@ -37,10 +51,12 @@ services:
   # 3. Internal Protected App (Isolated)
   internal-app:
     image: nginx:alpine
-    # No ports exposed! Only reachable via the Gateway.
     networks:
       - security-network
 
 networks:
   security-network:
     driver: bridge
+
+volumes:
+  keycloak_data:
