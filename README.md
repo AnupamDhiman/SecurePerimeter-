@@ -49,7 +49,7 @@ sequenceDiagram
 
 ---
 
-## 🚀 Quick Start (1-Hour Roadmap)
+## 🚀 Quick Start (Roadmap)
 
 ### 1. Provision Infrastructure
 ```bash
